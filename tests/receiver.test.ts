@@ -258,7 +258,7 @@ test("history stays sorted and bounded", () => {
   const history = Array.from({ length: MAX_SNAPSHOTS + 50 }, (_, i) =>
     sample(i),
   );
-  const merged = mergeSnapshots(history.slice().reverse(), [
+  const merged = mergeSnapshots([...history].reverse(), [
     sample(MAX_SNAPSHOTS + 1),
   ]);
   expect(merged).toHaveLength(MAX_SNAPSHOTS);
