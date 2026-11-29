@@ -24,7 +24,7 @@
         "tailwindcss-animate": "^1.0.7",
       },
       "devDependencies": {
-        "@cloudflare/build-output-utils": "1.0.0-rc.5",
+        "@cloudflare/build-output-utils": "1.0.0-rc.6",
         "@cloudflare/config": "1.0.0-rc.5",
         "@effect/tsgo": "0.74.1",
         "@shadcn/lint": "0.2.5",
@@ -99,7 +99,7 @@
 
     "@cacheable/utils": ["@cacheable/utils@2.5.0", "", { "dependencies": { "hashery": "^1.5.1", "keyv": "^5.6.0" } }, "sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA=="],
 
-    "@cloudflare/build-output-utils": ["@cloudflare/build-output-utils@1.0.0-rc.5", "", { "dependencies": { "@cloudflare/config": "1.0.0-rc.5" } }, "sha512-ihE6nmW+1AfXZMOBOgpQHH6eZ/ccUvbVot5saX5kThkNAMciaR+8DekkCiJsdf7D8OsD4anxZzy0aGNwkrw64Q=="],
+    "@cloudflare/build-output-utils": ["@cloudflare/build-output-utils@1.0.0-rc.6", "", { "dependencies": { "@cloudflare/config": "1.0.0-rc.5" } }, "sha512-76HLkywpc/bIuWhY8nmNzy1pcLHCeK3p8SC6wdAtB1MYcbJK9fp+E2O+vwh4TcqWUJZJ9mNnMOxulF1zbHL5LA=="],
 
     "@cloudflare/config": ["@cloudflare/config@1.0.0-rc.5", "", { "dependencies": { "zod": "4.6.6" } }, "sha512-EJGL1OqAj4NZpAscupy8i+tOcYpjJI0WPCg3rAytBHKoV+DtrrOVgZZIq52fDj7k99AAdrw+J5KjPJYVfluKMg=="],
 

@@ -39,7 +39,7 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
-    "@cloudflare/build-output-utils": "1.0.0-rc.5",
+    "@cloudflare/build-output-utils": "1.0.0-rc.6",
     "@cloudflare/config": "1.0.0-rc.5",
     "@effect/tsgo": "0.74.1",
     "@shadcn/lint": "0.2.5",
