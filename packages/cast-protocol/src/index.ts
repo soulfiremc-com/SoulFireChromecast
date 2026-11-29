@@ -171,7 +171,7 @@ export function mergeSnapshots(
 ): MetricsSnapshot[] {
   const byTime = new Map(previous.map((sample) => [sample.timestamp, sample]));
   for (const sample of incoming) byTime.set(sample.timestamp, sample);
-  return Array.from(byTime.values())
+  return [...byTime.values()]
     .sort((a, b) => a.timestamp - b.timestamp)
     .slice(-MAX_SNAPSHOTS);
 }

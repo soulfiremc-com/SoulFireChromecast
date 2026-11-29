@@ -213,7 +213,7 @@ export function PositionChart({
 }) {
   const dimensions = useMemo(
     () =>
-      Array.from(new Set(positions.map((position) => position.dimension)))
+      [...new Set(positions.map((position) => position.dimension))]
         .sort()
         .map((dimension) => ({
           dimension,
