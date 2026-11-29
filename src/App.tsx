@@ -76,11 +76,11 @@ function Shell() {
   const notice =
     state.error ??
     (state.phase === "disconnected"
-      ? "The desktop client disconnected. Use Reconnect in SoulFire to resume this display."
+      ? "The SoulFire app disconnected. Use Reconnect in the app to resume this display."
       : stale
-        ? "Metrics stopped updating. Check the SoulFire server connection in the desktop client."
+        ? "Metrics stopped updating. Check the SoulFire server connection in the SoulFire app."
         : latest === undefined
-          ? "Choose an instance and connect to this display from SoulFire’s Cast page."
+          ? "Choose a project and connect to this display from the Cast page in the SoulFire app."
           : null);
   return (
     <div

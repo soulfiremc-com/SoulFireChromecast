@@ -5,11 +5,11 @@ Show live metrics from SoulFire, a Minecraft bot platform, on a Chromecast or Ca
 ## Use the display
 
 1. Open **Cast** from the desktop app's account menu.
-2. Choose an instance.
+2. Choose a project.
 3. Connect to a discovered display, or enter the Cast device's address and port.
 4. Choose the charts, history range, and text size in **Display settings**.
 
-Changing the instance selection does not change an active broadcast. **Cast selected instance** switches the display explicitly.
+Changing the project selection does not change an active cast. **Cast selected project** switches the display.
 
 After pressing Home on the TV, use **Show on TV** in the desktop app. This action restarts the SoulFire receiver and restores its history and settings. The app reports receiver readiness separately from visibility. Some devices cannot report visibility.
 

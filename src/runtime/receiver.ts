@@ -148,7 +148,7 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
           type: "ERROR",
           requestId: "",
           code: "INVALID_MESSAGE",
-          message: "The Cast message is invalid. Update the desktop client.",
+          message: "The Cast message is invalid. Update the SoulFire app.",
         });
         record("Rejected invalid message");
         return;
@@ -220,7 +220,7 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
                 type: "ERROR",
                 requestId: message.requestId,
                 code: "INVALID_MESSAGE",
-                message: "An instance change requires a fresh metrics history.",
+                message: "A project change requires a fresh metrics history.",
               });
               return;
             }
