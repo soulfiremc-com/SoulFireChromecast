@@ -11,7 +11,6 @@ import {
   SenderMessage,
   type Visibility,
 } from "@soulfiremc/cast-protocol";
-import { QueryClient } from "@tanstack/react-query";
 import { createStore } from "@tanstack/react-store";
 import {
   Cause,
@@ -60,17 +59,11 @@ export interface ReceiverState {
   readonly error: string | null;
   readonly settings: DisplaySettings;
   readonly diagnostics: readonly Diagnostic[];
+  readonly metrics: ReadonlyMap<string, MetricsData>;
 }
-export const metricsKey = (instanceId: string | null) =>
-  ["cast-metrics", instanceId] as const;
 
 export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
   const runtime = ManagedRuntime.make(layer);
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { staleTime: Infinity, gcTime: Infinity, retry: false },
-    },
-  });
   const store = createStore<ReceiverState>({
     phase: "starting",
     visibility: "unknown",
@@ -84,6 +77,7 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
     error: null,
     settings: DEFAULT_SETTINGS,
     diagnostics: [],
+    metrics: new Map(),
   });
   let disposal: Promise<void> | undefined;
   let diagnosticId = 0;
@@ -224,32 +218,30 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
               });
               return;
             }
-            const previous = queryClient.getQueryData<MetricsData>(
-              metricsKey(message.instanceId),
-            );
-            queryClient.setQueryData<MetricsData>(
-              metricsKey(message.instanceId),
-              {
+            store.setState((current) => {
+              const metrics = new Map(current.metrics);
+              const previous = metrics.get(message.instanceId);
+              metrics.set(message.instanceId, {
                 snapshots: mergeSnapshots(
                   message.reset ? [] : (previous?.snapshots ?? []),
                   message.snapshots,
                 ),
                 distributions: message.distributions,
                 instanceInfo: message.instanceInfo,
-              },
-            );
-            if (
-              state.instanceId !== null &&
-              state.instanceId !== "" &&
-              state.instanceId !== message.instanceId
-            )
-              queryClient.removeQueries({
-                queryKey: metricsKey(state.instanceId),
               });
-            patch({
-              instanceId: message.instanceId,
-              lastSequence: message.sequence,
-              receivedAt: now,
+              if (
+                state.instanceId !== null &&
+                state.instanceId !== "" &&
+                state.instanceId !== message.instanceId
+              )
+                metrics.delete(state.instanceId);
+              return {
+                ...current,
+                metrics,
+                instanceId: message.instanceId,
+                lastSequence: message.sequence,
+                receivedAt: now,
+              };
             });
             platform.setState(message.instanceInfo.name);
           }
@@ -262,9 +254,10 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
           break;
         }
         case "PING": {
-          const data = queryClient.getQueryData<MetricsData>(
-            metricsKey(state.instanceId),
-          );
+          const data =
+            state.instanceId === null
+              ? undefined
+              : state.metrics.get(state.instanceId);
           reply({
             type: "STATUS",
             ...request,
@@ -298,7 +291,6 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
   });
   return {
     store,
-    queryClient,
     dispatch: (event: ReceiverEvent) => runtime.runPromise(handle(event)),
     start: () => {
       if (fiber !== undefined || disposal !== undefined) return;
@@ -362,7 +354,7 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
         if (fiber !== undefined)
           await runtime.runPromise(Fiber.interrupt(fiber));
         await runtime.dispose();
-        queryClient.clear();
+        patch({ metrics: new Map() });
       })();
       return disposal;
     },

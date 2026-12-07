@@ -1,6 +1,5 @@
 import { STALE_AFTER_MS } from "@soulfiremc/cast-protocol";
 import { useHotkey } from "@tanstack/react-hotkeys";
-import { skipToken, useQuery } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRouteWithContext,
@@ -35,12 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  type Diagnostic,
-  type MetricsData,
-  metricsKey,
-  type Receiver,
-} from "@/runtime/receiver";
+import type { Diagnostic, Receiver } from "@/runtime/receiver";
 
 const rootRoute = createRootRouteWithContext<{ receiver: Receiver }>()({
   component: Shell,
@@ -50,16 +44,14 @@ function useReceiver(): Receiver {
 }
 function useMetrics() {
   const receiver = useReceiver();
-  const instanceId = useSelector(receiver.store, (state) => state.instanceId);
-  return useQuery<MetricsData>({
-    queryKey: metricsKey(instanceId),
-    queryFn: skipToken,
-  });
+  return useSelector(receiver.store, (state) =>
+    state.instanceId === null ? undefined : state.metrics.get(state.instanceId),
+  );
 }
 function Shell() {
   const receiver = useReceiver();
   const state = useSelector(receiver.store, (value) => value);
-  const { data } = useMetrics();
+  const data = useMetrics();
   const navigate = useNavigate();
   useHotkey("1", () => {
     void navigate({ to: "/" });
@@ -147,7 +139,7 @@ function Shell() {
 function Dashboard() {
   const receiver = useReceiver();
   const settings = useSelector(receiver.store, (state) => state.settings);
-  const { data } = useMetrics();
+  const data = useMetrics();
   const latest = data?.snapshots.at(-1);
   const snapshots = useMemo(
     () =>
@@ -240,7 +232,7 @@ function Dashboard() {
   );
 }
 function Details() {
-  const { data } = useMetrics();
+  const data = useMetrics();
   const latest = data?.snapshots.at(-1);
   const values =
     latest !== undefined

@@ -14,11 +14,7 @@ import { Clock, Effect, Exit, Layer, Scope } from "effect";
 import { TestClock } from "effect/testing";
 
 import { type ReceiverEvent, ReceiverPlatform } from "../src/runtime/platform";
-import {
-  createReceiver,
-  type MetricsData,
-  metricsKey,
-} from "../src/runtime/receiver";
+import { createReceiver } from "../src/runtime/receiver";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -137,9 +133,7 @@ test("ownership is scoped to the CAF sender and session; replies are directed", 
   expect(f.replies.at(-1)?.senderId).toBe("intruder");
   expect(f.replies.at(-1)?.message.type).toBe("ERROR");
   await f.send(f.metrics(0), "intruder");
-  expect(
-    f.app.queryClient.getQueryData(metricsKey("instance")),
-  ).toBeUndefined();
+  expect(f.app.store.get().metrics.get("instance")).toBeUndefined();
   await f.app.dispatch({ type: "disconnected", senderId: "intruder" });
   expect(f.app.store.get().ownerId).toBe("owner");
   await f.app.dispatch({ type: "disconnected", senderId: "owner" });
@@ -153,9 +147,7 @@ test("late sequences cannot overwrite metrics, and duplicate samples stay unique
   await f.send(f.metrics(0, [sample(1000), sample(2000)]));
   await f.send(f.metrics(1, [sample(2000), sample(3000)]));
   await f.send(f.metrics(0, [sample(500)]));
-  const data = f.app.queryClient.getQueryData<MetricsData>(
-    metricsKey("instance"),
-  );
+  const data = f.app.store.get().metrics.get("instance");
   expect(data?.snapshots.map((s) => s.timestamp)).toEqual([1000, 2000, 3000]);
   expect(f.app.store.get().lastSequence).toBe(1);
 });
@@ -168,12 +160,10 @@ test("instance changes require a reset and remove old history", async () => {
   expect(f.app.store.get().instanceId).toBe("instance");
   await f.send(f.metrics(2, [sample(5000)], "other", true));
   expect(f.app.store.get().instanceId).toBe("other");
-  expect(
-    f.app.queryClient.getQueryData(metricsKey("instance")),
-  ).toBeUndefined();
-  expect(
-    f.app.queryClient.getQueryData<MetricsData>(metricsKey("other"))?.snapshots,
-  ).toEqual([sample(5000)]);
+  expect(f.app.store.get().metrics.get("instance")).toBeUndefined();
+  expect(f.app.store.get().metrics.get("other")?.snapshots).toEqual([
+    sample(5000),
+  ]);
 });
 
 test("disconnect preserves the dashboard while an expired owner cannot change it", async () => {
@@ -183,10 +173,7 @@ test("disconnect preserves the dashboard while an expired owner cannot change it
   await f.app.dispatch({ type: "disconnected", senderId: "owner" });
   await f.send(f.metrics(1));
   expect(f.app.store.get().phase).toBe("disconnected");
-  expect(
-    f.app.queryClient.getQueryData<MetricsData>(metricsKey("instance"))
-      ?.snapshots,
-  ).toHaveLength(1);
+  expect(f.app.store.get().metrics.get("instance")?.snapshots).toHaveLength(1);
 });
 
 test("malformed, oversized, and incompatible commands do not claim the display", async () => {
@@ -235,6 +222,15 @@ test("scoped startup runs once and releases every listener", async () => {
   await f.app.dispose();
   expect(f.listeners.size).toBe(0);
   expect(f.counts().stops).toBe(1);
+});
+
+test("dispose clears stored metrics", async () => {
+  const f = await fixture();
+  await f.hello();
+  await f.send(f.metrics(0));
+  expect(f.app.store.get().metrics.size).toBe(1);
+  await f.app.dispose();
+  expect(f.app.store.get().metrics.size).toBe(0);
 });
 
 test("settings validate and apply only to the owner", async () => {

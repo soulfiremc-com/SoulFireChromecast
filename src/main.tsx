@@ -1,4 +1,3 @@
-import { QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { createRoot } from "react-dom/client";
 
@@ -26,8 +25,6 @@ const root = document.querySelector("#root");
 if (root === null) throw new Error("The receiver root element is missing.");
 createRoot(root).render(
   <React.StrictMode>
-    <QueryClientProvider client={receiver.queryClient}>
-      <App router={router} />
-    </QueryClientProvider>
+    <App router={router} />
   </React.StrictMode>,
 );
