@@ -97,8 +97,9 @@ async function fixture() {
       replies.push({ senderId, message });
     },
   });
-  const app = createReceiver(
-    Layer.merge(platform, Layer.succeed(Clock.Clock, clock)),
+  const app = platform.pipe(
+    Layer.merge(Layer.succeed(Clock.Clock, clock)),
+    createReceiver,
   );
   cleanup.push(async () => {
     await app.dispose();
