@@ -69,7 +69,7 @@
       }
     ],
     "react/react-in-jsx-scope": "off",
-    "effecttsgo/any-unknown-in-error-context": "off",
+    "effecttsgo/any-unknown-in-error-context": "error",
     "effecttsgo/unsafe-effect-type-assertion": "error",
     "import/no-unassigned-import": [
       "error",
@@ -361,7 +361,15 @@
     "unicorn/prefer-modern-math-apis": "error",
     "unicorn/prefer-number-properties": "error",
     "unicorn/relative-url-style": "error",
-    "effecttsgo/strict-effect-provide": "error"
+    "effecttsgo/strict-effect-provide": "error",
+    "unicorn/catch-error-name": [
+      "error",
+      {
+        "ignore": ["^cause$"]
+      }
+    ],
+    "import/first": "error",
+    "eslint/arrow-body-style": "error"
   },
   "overrides": [
     {
