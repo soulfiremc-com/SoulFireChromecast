@@ -40,6 +40,7 @@
 - Use theme tokens from `src/index.css` instead of raw colors, inline styles, or arbitrary values such as `text-[10px]`. Add a token when a value repeats.
 - Every lint exception needs a reason comment: a per-file override, a contract allowance, a `no-arbitrary-values` allow entry, or a disable comment.
 - `bun run lint:ui-exceptions` fails when the exceptions grow. The counts in `scripts/check-ui-lint-exceptions.ts` may only go down.
+- The same check counts arbitrary values and raw palette colors inside CSS `@apply`, which the lint rules cannot see.
 
 ## Design skills
 

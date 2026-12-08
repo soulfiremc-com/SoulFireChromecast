@@ -13,6 +13,10 @@ interface ExceptionCounts {
   readonly weakenedRules: number;
   /** Inline oxlint or eslint disable comments for shadcn/* rules. */
   readonly disableComments: number;
+  /** Classes with an arbitrary value (`[...]`) inside CSS @apply. */
+  readonly applyArbitraryValues: number;
+  /** Raw palette colors inside CSS @apply, such as text-gray-500. */
+  readonly applyRawColors: number;
 }
 
 const baseline: ExceptionCounts = {
@@ -21,6 +25,8 @@ const baseline: ExceptionCounts = {
   arbitraryValueAllowances: 0,
   weakenedRules: 0,
   disableComments: 0,
+  applyArbitraryValues: 0,
+  applyRawColors: 0,
 };
 
 const countKeys = [
@@ -29,10 +35,13 @@ const countKeys = [
   "arbitraryValueAllowances",
   "weakenedRules",
   "disableComments",
+  "applyArbitraryValues",
+  "applyRawColors",
 ] as const satisfies readonly (keyof ExceptionCounts)[];
 
 const configPath = ".oxlintrc.json";
-const sourceGlob = "{src,packages/*/src}/**/*.{ts,tsx}";
+// Bun.Glob does not match path segments inside braces, so list each root.
+const sourceRoots = ["src", "packages/*/src"];
 
 const coreRules = [
   "shadcn/no-arbitrary-values",
@@ -75,10 +84,39 @@ function extraAllowances(policy: JsonObject): number {
 const disableComment =
   /(?:oxlint|eslint)-disable(?:-next-line|-line)?\b[^\n]*\bshadcn\//gu;
 
+// The shadcn rules cannot see classes inside CSS @apply, so count those here.
+const palette =
+  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+const rawColor = new RegExp(
+  `^-?[a-z-]+-(?:(?:${palette})-\\d+|black|white|\\[(?:#|rgba?\\(|hsla?\\(|oklch\\(|oklab\\(|color\\()[^\\]]*\\])(?:/\\S+)?$`,
+  "u",
+);
+
+/** Drops variants such as `hover:` and the important modifier. */
+function utility(token: string): string {
+  let depth = 0;
+  let start = 0;
+  for (const [index, char] of token.split("").entries()) {
+    if (char === "[" || char === "(") depth += 1;
+    else if (char === "]" || char === ")") depth -= 1;
+    else if (char === ":" && depth === 0) start = index + 1;
+  }
+  return token.slice(start).replaceAll(/^!|!$/gu, "");
+}
+
+function applyClasses(css: readonly string[]): readonly string[] {
+  return css
+    .flatMap((file) => [...file.matchAll(/@apply\s+([^;}]+)/gu)])
+    .flatMap((match) => (match[1] ?? "").trim().split(/\s+/u))
+    .filter((token) => token !== "!important");
+}
+
 export function countExceptions(
   config: unknown,
   sources: readonly string[],
+  css: readonly string[] = [],
 ): ExceptionCounts {
+  const applied = applyClasses(css);
   const root = isObject(config) ? config : {};
   const rules = isObject(root["rules"]) ? root["rules"] : {};
   const restyle = ruleOptions(rules["shadcn/no-restyle"]);
@@ -106,6 +144,9 @@ export function countExceptions(
       (total, source) => total + (source.match(disableComment)?.length ?? 0),
       0,
     ),
+    applyArbitraryValues: applied.filter((token) => token.includes("[")).length,
+    applyRawColors: applied.filter((token) => rawColor.test(utility(token)))
+      .length,
   };
 }
 
@@ -130,13 +171,21 @@ export function compareWithBaseline(
 
 if (import.meta.main) {
   const config: unknown = Bun.JSONC.parse(await Bun.file(configPath).text());
-  const sources = await Promise.all(
-    [...new Bun.Glob(sourceGlob).scanSync(".")]
-      .filter((path) => !path.includes("node_modules"))
-      .map((path) => Bun.file(path).text()),
-  );
+  const read = (extensions: string) => {
+    const paths: string[] = [];
+    for (const root of sourceRoots) {
+      paths.push(...new Bun.Glob(`${root}/**/*.${extensions}`).scanSync("."));
+    }
+    return Promise.all(
+      paths
+        .filter((path) => !path.includes("node_modules"))
+        .map((path) => Bun.file(path).text()),
+    );
+  };
+  const sources = await read("{ts,tsx}");
+  const css = await read("css");
   const problems = compareWithBaseline(
-    countExceptions(config, sources),
+    countExceptions(config, sources, css),
     baseline,
   );
   for (const problem of problems) {

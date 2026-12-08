@@ -12,7 +12,7 @@ pre-commit:
       stage_fixed: true
     # Fails when shadcn lint exceptions grow. See AGENTS.md, UI lint policy.
     ui-lint-exceptions:
-      glob: "{.oxlintrc.json,scripts/check-ui-lint-exceptions*.ts,**/*.{ts,tsx}}"
+      glob: "{.oxlintrc.json,scripts/check-ui-lint-exceptions*.ts,**/*.{ts,tsx,css}}"
       run: bun test scripts && bun run lint:ui-exceptions
 
 pre-push:

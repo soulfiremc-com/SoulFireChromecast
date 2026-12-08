@@ -29,6 +29,8 @@ const zero = {
   arbitraryValueAllowances: 0,
   weakenedRules: 0,
   disableComments: 0,
+  applyArbitraryValues: 0,
+  applyRawColors: 0,
 };
 
 describe("countExceptions", () => {
@@ -54,7 +56,20 @@ describe("countExceptions", () => {
       arbitraryValueAllowances: 1,
       weakenedRules: 1,
       disableComments: 2,
+      applyArbitraryValues: 0,
+      applyRawColors: 0,
     });
+  });
+
+  test("counts arbitrary values and raw colors inside @apply", () => {
+    const css = [
+      ".ok { @apply bg-background text-foreground outline-ring/50; }",
+      ".bad { @apply p-[3px] text-gray-500 hover:bg-red-500/40 bg-[#fff] text-white!; }",
+    ];
+
+    const counts = countExceptions({ rules: strictRules }, [], css);
+    expect(counts.applyArbitraryValues).toBe(2);
+    expect(counts.applyRawColors).toBe(4);
   });
 
   test("treats a missing core rule as weakened", () => {
