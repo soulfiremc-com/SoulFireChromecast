@@ -123,7 +123,6 @@
       }
     ],
     "unicorn/no-useless-undefined": "off",
-    "effecttsgo/missing-pipeable-signature": "off",
 
     "eslint/default-param-last": "error",
     "eslint/guard-for-in": "error",
