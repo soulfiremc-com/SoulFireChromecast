@@ -68,7 +68,6 @@
     "react/react-in-jsx-scope": "off",
     "effecttsgo/any-unknown-in-error-context": "off",
     "effecttsgo/unsafe-effect-type-assertion": "error",
-    "effecttsgo/strict-effect-provide": "off",
     "import/no-unassigned-import": [
       "error",
       {
@@ -345,7 +344,8 @@
     "unicorn/prefer-modern-dom-apis": "error",
     "unicorn/prefer-modern-math-apis": "error",
     "unicorn/prefer-number-properties": "error",
-    "unicorn/relative-url-style": "error"
+    "unicorn/relative-url-style": "error",
+    "effecttsgo/strict-effect-provide": "error"
   },
   "overrides": [
     {
@@ -395,6 +395,13 @@
         "effecttsgo/process-env": "error",
         "effecttsgo/global-console": "error",
         "effecttsgo/node-builtin-import": "error"
+      }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        // Each test runs its own Effect program, so providing layers there is an entry point.
+        "effecttsgo/strict-effect-provide": "off"
       }
     }
   ]
