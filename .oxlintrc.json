@@ -43,6 +43,9 @@
   "settings": {
     "better-tailwindcss": {
       "entryPoint": "src/index.css"
+    },
+    "shadcn": {
+      "note": "See AGENTS.md, UI lint policy."
     }
   },
   "ignorePatterns": [
@@ -277,9 +280,22 @@
     "shadcn/no-unknown-classes": "error",
     "shadcn/no-raw-colors": "error",
     "shadcn/no-arbitrary-values": "error",
+    // With no options, components accept no className classes at all, which
+    // already rejects arbitrary variants and the important modifier.
     "shadcn/no-restyle": "error",
     "shadcn/require-static-classes": "error",
     "shadcn/no-inline-styles": "error",
+    "better-tailwindcss/no-restricted-classes": [
+      "error",
+      {
+        "restrict": [
+          {
+            "pattern": "^!|!$",
+            "message": "Do not use the important modifier. Fix the conflicting class or add a component variant."
+          }
+        ]
+      }
+    ],
     "better-tailwindcss/no-conflicting-classes": "error",
     "better-tailwindcss/no-duplicate-classes": "error",
     "better-tailwindcss/no-deprecated-classes": "error",

@@ -31,6 +31,16 @@
 - Compose existing shadcn/ui components before writing custom primitives. Use `Field`, `InputGroup`, and `Item` where appropriate.
 - Fix application consumers before changing `components/ui`. Change a shared primitive only for a demonstrated component defect.
 
+## UI lint policy
+
+`@shadcn/lint` runs through Oxlint with the rules in `.oxlintrc.json`.
+
+- Prefer component variants and props over `className` restyles. Components in `src/components/ui` accept no classes. Add a variant there when a page needs a different look.
+- Do not use arbitrary variants such as `[&>li]:border-b` or the important modifier such as `gap-0!`. They hide a fight with the component's own classes. Fix the conflict instead.
+- Use theme tokens from `src/index.css` instead of raw colors, inline styles, or arbitrary values such as `text-[10px]`. Add a token when a value repeats.
+- Every lint exception needs a reason comment: a per-file override, a contract allowance, a `no-arbitrary-values` allow entry, or a disable comment.
+- `bun run lint:ui-exceptions` fails when the exceptions grow. The counts in `scripts/check-ui-lint-exceptions.ts` may only go down.
+
 ## Design skills
 
 - For visual design work, use `frontend-design`.

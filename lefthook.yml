@@ -10,6 +10,10 @@ pre-commit:
     oxfmt:
       run: bunx --no-install oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
+    # Fails when shadcn lint exceptions grow. See AGENTS.md, UI lint policy.
+    ui-lint-exceptions:
+      glob: "{.oxlintrc.json,scripts/check-ui-lint-exceptions*.ts,**/*.{ts,tsx}}"
+      run: bun test scripts && bun run lint:ui-exceptions
 
 pre-push:
   commands:
