@@ -218,6 +218,11 @@
     "effecttsgo/strict-boolean-expressions": "error",
     "effecttsgo/type-union-to-schema-union": "error",
     "effecttsgo/unnecessary-arrow-block": "error",
+    "effecttsgo/instance-of-schema": "error",
+    "effecttsgo/schema-sync": "error",
+    "effecttsgo/new-promise": "error",
+    "effecttsgo/prefer-effect-number": "error",
+    "effecttsgo/prefer-effect-record": "error",
 
     "eslint/no-implicit-globals": "error",
     "eslint/no-proto": "error",
@@ -428,6 +433,21 @@
       "rules": {
         // Each test runs its own Effect program, so providing layers there is an entry point.
         "effecttsgo/strict-effect-provide": "off"
+      }
+    },
+    {
+      "files": ["tests/**", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        // Tests drive Effect programs from synchronous fixtures and Bun test callbacks.
+        "effecttsgo/schema-sync": "off",
+        "effecttsgo/new-promise": "off"
+      }
+    },
+    {
+      "files": ["scripts/**/*.ts", "vite.config.ts", "cloudflare.config.ts"],
+      "rules": {
+        // Scripts and config files are plain synchronous entry points, not Effect code.
+        "effecttsgo/schema-sync": "off"
       }
     }
   ]

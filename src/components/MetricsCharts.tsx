@@ -2,6 +2,7 @@ import type { MetricsSnapshot } from "@soulfiremc/cast-protocol";
 import { barY, defineChart, dot, lineY } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
+import { Record } from "effect";
 import { useMemo } from "react";
 
 import { MetricChart } from "@/components/MetricChart";
@@ -48,7 +49,7 @@ const SERIES = {
     { id: "avgHealth", label: "Health", color: "var(--chart-cyan)" },
     { id: "avgFoodLevel", label: "Food", color: "var(--chart-amber)" },
   ],
-} as const satisfies Record<string, readonly Series[]>;
+} as const satisfies Record.ReadonlyRecord<string, readonly Series[]>;
 
 export function TimelineChart({
   snapshots,
@@ -115,7 +116,7 @@ export function DimensionChart({
       defineChart({
         marks: [
           barY(
-            Object.entries(data).map(([dimension, count]) => ({
+            Record.toEntries(data).map(([dimension, count]) => ({
               dimension: dimension.replace("minecraft:", ""),
               count,
             })),
