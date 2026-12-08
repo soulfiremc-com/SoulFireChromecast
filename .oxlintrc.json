@@ -355,7 +355,9 @@
       }
     },
     {
-      "files": ["src/components/MetricsCharts.tsx"],
+      // The TanStack Charts React host writes an inline 320px height that
+      // classes cannot override, so the chart wrapper sets its height inline.
+      "files": ["src/components/MetricChart.tsx"],
       "rules": {
         "shadcn/no-inline-styles": [
           "error",

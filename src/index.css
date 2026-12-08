@@ -260,10 +260,6 @@
   border-top: 1px solid hsl(var(--border));
   padding-top: 0.75rem;
 }
-.metric-chart {
-  width: 100%;
-  height: clamp(140px, 22vh, 270px);
-}
 .chart-legend {
   display: flex;
   gap: 1rem;

@@ -1,10 +1,10 @@
 import type { MetricsSnapshot } from "@soulfiremc/cast-protocol";
 import { barY, defineChart, dot, lineY } from "@tanstack/charts";
-import { Chart } from "@tanstack/charts/react";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { useMemo } from "react";
 
+import { MetricChart } from "@/components/MetricChart";
 import type { MetricsData } from "@/runtime/receiver";
 
 const time = (value: number) =>
@@ -100,12 +100,7 @@ export function TimelineChart({
           </span>
         ))}
       </div>
-      <Chart
-        definition={definition}
-        className="metric-chart"
-        style={{ height: "var(--metric-chart-height)" }}
-        ariaLabel={`${kind} over time`}
-      />
+      <MetricChart definition={definition} ariaLabel={`${kind} over time`} />
     </>
   );
 }
@@ -147,12 +142,7 @@ export function DimensionChart({
     [data],
   );
   return (
-    <Chart
-      definition={definition}
-      className="metric-chart"
-      style={{ height: "var(--metric-chart-height)" }}
-      ariaLabel="Bot counts by dimension"
-    />
+    <MetricChart definition={definition} ariaLabel="Bot counts by dimension" />
   );
 }
 
@@ -196,10 +186,8 @@ function DimensionPositions({
   return (
     <div className="position-facet">
       <h3>{dimension.replace("minecraft:", "")}</h3>
-      <Chart
+      <MetricChart
         definition={definition}
-        className="metric-chart"
-        style={{ height: "var(--metric-chart-height)" }}
         ariaLabel={`Bot positions in ${dimension}, X and Z coordinates`}
       />
     </div>
