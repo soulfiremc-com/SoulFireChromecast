@@ -10,6 +10,11 @@
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true,
       "automergeType": "branch"
+    },
+    {
+      "description": "effect-tsgo patch only accepts the tsrs and oxlint versions its release lists, so update these packages together.",
+      "matchPackageNames": ["tsrs", "oxlint", "@effect/tsgo"],
+      "groupName": "effect-tsgo patch targets"
     }
   ]
 }
