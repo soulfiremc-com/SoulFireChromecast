@@ -10,6 +10,11 @@
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true,
       "automergeType": "branch"
+    },
+    {
+      "description": "effect-tsgo patch only accepts the tsrs versions its release lists, so update both packages together.",
+      "matchPackageNames": ["tsrs", "@effect/tsgo"],
+      "groupName": "tsrs and effect-tsgo"
     }
   ]
 }
