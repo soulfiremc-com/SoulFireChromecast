@@ -12,9 +12,9 @@
       "automergeType": "branch"
     },
     {
-      "description": "effect-tsgo patch only accepts the tsrs and oxlint versions its release lists, so update these packages together.",
-      "matchPackageNames": ["tsrs", "oxlint", "@effect/tsgo"],
-      "groupName": "effect-tsgo patch targets"
+      "description": "@effect/tsgo 0.76.2 supports tsrs only up to 7.1.0-rc.2, so hold tsrs there. Remove after @effect/tsgo supports a newer tsrs.",
+      "matchPackageNames": ["tsrs"],
+      "allowedVersions": "<=7.1.0-rc.2"
     }
   ]
 }
