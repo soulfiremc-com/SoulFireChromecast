@@ -1,0 +1,6 @@
+{
+  "packages/cast-protocol/src/index.ts#global-json": 1,
+  "src/App.tsx#global-date": 2,
+  "src/components/MetricsCharts.tsx#global-date": 1,
+  "src/runtime/receiver.ts#async-function": 1
+}
