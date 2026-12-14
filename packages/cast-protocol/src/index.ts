@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 
 export const CAST_APP_ID = "3F768D1D";
 export const CAST_NAMESPACE = "urn:x-cast:com.soulfiremc";
@@ -176,6 +176,11 @@ export function mergeSnapshots(
     .slice(-MAX_SNAPSHOTS);
 }
 
+const encodePayload = Schema.encodeResult(
+  Schema.fromJsonString(Schema.Unknown),
+);
+const utf8 = new TextEncoder();
+
 export function payloadBytes(payload: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(payload)).byteLength;
+  return utf8.encode(Result.getOrThrow(encodePayload(payload))).byteLength;
 }
