@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 
 import {
   DEFAULT_SETTINGS,
@@ -10,16 +10,12 @@ import {
   type ReceiverMessage,
   type SenderMessage,
 } from "@soulfiremc/cast-protocol";
-import { Clock, Effect, Exit, Layer, Scope } from "effect";
+import { Clock, Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 
 import { type ReceiverEvent, ReceiverPlatform } from "../src/runtime/platform";
 import { createReceiver } from "../src/runtime/receiver";
-
-const cleanup: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const dispose of cleanup.splice(0)) await dispose();
-});
+import { effectTest } from "./effect-test";
 
 function sample(timestamp: number): MetricsSnapshot {
   return {
@@ -65,11 +61,9 @@ function metrics(
   };
 }
 
-async function fixture() {
-  const scope = Scope.makeUnsafe();
-  const clock = await Effect.runPromise(
-    TestClock.make().pipe(Effect.provideService(Scope.Scope, scope)),
-  );
+// Builds a receiver on a test clock. The test scope disposes the receiver.
+const fixture = Effect.gen(function* () {
+  const clock = yield* TestClock.make();
   const replies: { senderId: string; message: ReceiverMessage }[] = [];
   const listeners = new Set<(event: ReceiverEvent) => void>();
   let starts = 0,
@@ -97,12 +91,11 @@ async function fixture() {
     Layer.merge(Layer.succeed(Clock.Clock, clock)),
     createReceiver,
   );
-  cleanup.push(async () => {
-    await app.dispose();
-    await Effect.runPromise(Scope.close(scope, Exit.void));
-  });
+  yield* Effect.addFinalizer(() => Effect.promise(() => app.dispose()));
+  const dispatch = (event: ReceiverEvent) =>
+    Effect.promise(() => app.dispatch(event));
   const send = (payload: unknown, senderId = "owner") =>
-    app.dispatch({ type: "message", senderId, payload });
+    dispatch({ type: "message", senderId, payload });
   const hello = (senderId = "owner", sessionId = "session") =>
     send(
       {
@@ -118,138 +111,173 @@ async function fixture() {
     clock,
     replies,
     listeners,
+    dispatch,
+    dispose: Effect.promise(() => app.dispose()),
     send,
     hello,
     metrics,
     counts: () => ({ starts, stops }),
   };
-}
-
-test("ownership is scoped to the CAF sender and session; replies are directed", async () => {
-  const f = await fixture();
-  await f.hello();
-  await f.hello("intruder", "other");
-  expect(f.app.store.get().ownerId).toBe("owner");
-  expect(f.replies.at(-1)?.senderId).toBe("intruder");
-  expect(f.replies.at(-1)?.message.type).toBe("ERROR");
-  await f.send(f.metrics(0), "intruder");
-  expect(f.app.store.get().metrics.get("instance")).toBeUndefined();
-  await f.app.dispatch({ type: "disconnected", senderId: "intruder" });
-  expect(f.app.store.get().ownerId).toBe("owner");
-  await f.app.dispatch({ type: "disconnected", senderId: "owner" });
-  await f.hello("replacement", "new-session");
-  expect(f.app.store.get().ownerId).toBe("replacement");
 });
 
-test("late sequences cannot overwrite metrics, and duplicate samples stay unique", async () => {
-  const f = await fixture();
-  await f.hello();
-  await f.send(f.metrics(0, [sample(1000), sample(2000)]));
-  await f.send(f.metrics(1, [sample(2000), sample(3000)]));
-  await f.send(f.metrics(0, [sample(500)]));
-  const data = f.app.store.get().metrics.get("instance");
-  expect(data?.snapshots.map((s) => s.timestamp)).toEqual([1000, 2000, 3000]);
-  expect(f.app.store.get().lastSequence).toBe(1);
-});
+effectTest(
+  "ownership is scoped to the CAF sender and session; replies are directed",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.hello();
+      yield* f.hello("intruder", "other");
+      expect(f.app.store.get().ownerId).toBe("owner");
+      expect(f.replies.at(-1)?.senderId).toBe("intruder");
+      expect(f.replies.at(-1)?.message.type).toBe("ERROR");
+      yield* f.send(f.metrics(0), "intruder");
+      expect(f.app.store.get().metrics.get("instance")).toBeUndefined();
+      yield* f.dispatch({ type: "disconnected", senderId: "intruder" });
+      expect(f.app.store.get().ownerId).toBe("owner");
+      yield* f.dispatch({ type: "disconnected", senderId: "owner" });
+      yield* f.hello("replacement", "new-session");
+      expect(f.app.store.get().ownerId).toBe("replacement");
+    }),
+);
 
-test("instance changes require a reset and remove old history", async () => {
-  const f = await fixture();
-  await f.hello();
-  await f.send(f.metrics(0));
-  await f.send(f.metrics(1, [sample(4000)], "other", false));
-  expect(f.app.store.get().instanceId).toBe("instance");
-  await f.send(f.metrics(2, [sample(5000)], "other", true));
-  expect(f.app.store.get().instanceId).toBe("other");
-  expect(f.app.store.get().metrics.get("instance")).toBeUndefined();
-  expect(f.app.store.get().metrics.get("other")?.snapshots).toEqual([
-    sample(5000),
-  ]);
-});
+effectTest(
+  "late sequences cannot overwrite metrics, and duplicate samples stay unique",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.hello();
+      yield* f.send(f.metrics(0, [sample(1000), sample(2000)]));
+      yield* f.send(f.metrics(1, [sample(2000), sample(3000)]));
+      yield* f.send(f.metrics(0, [sample(500)]));
+      const data = f.app.store.get().metrics.get("instance");
+      expect(data?.snapshots.map((s) => s.timestamp)).toEqual([
+        1000, 2000, 3000,
+      ]);
+      expect(f.app.store.get().lastSequence).toBe(1);
+    }),
+);
 
-test("disconnect preserves the dashboard while an expired owner cannot change it", async () => {
-  const f = await fixture();
-  await f.hello();
-  await f.send(f.metrics(0));
-  await f.app.dispatch({ type: "disconnected", senderId: "owner" });
-  await f.send(f.metrics(1));
-  expect(f.app.store.get().phase).toBe("disconnected");
-  expect(f.app.store.get().metrics.get("instance")?.snapshots).toHaveLength(1);
-});
+effectTest("instance changes require a reset and remove old history", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    yield* f.hello();
+    yield* f.send(f.metrics(0));
+    yield* f.send(f.metrics(1, [sample(4000)], "other", false));
+    expect(f.app.store.get().instanceId).toBe("instance");
+    yield* f.send(f.metrics(2, [sample(5000)], "other", true));
+    expect(f.app.store.get().instanceId).toBe("other");
+    expect(f.app.store.get().metrics.get("instance")).toBeUndefined();
+    expect(f.app.store.get().metrics.get("other")?.snapshots).toEqual([
+      sample(5000),
+    ]);
+  }),
+);
 
-test("malformed, oversized, and incompatible commands do not claim the display", async () => {
-  const f = await fixture();
-  for (const value of [
-    null,
-    [],
-    { type: "HELLO" },
-    { data: "x".repeat(MAX_PAYLOAD_BYTES) },
-  ])
-    await f.send(value);
-  await f.send({
-    type: "HELLO",
-    version: PROTOCOL_VERSION + 1,
-    requestId: "request",
-    sessionId: "session",
-  });
-  expect(f.app.store.get().ownerId).toBeNull();
-  expect(
-    f.replies.every(
-      ({ senderId, message }) =>
-        senderId === "owner" && message.type === "ERROR",
-    ),
-  ).toBe(true);
-  await f.hello();
-  const invalid = {
-    ...f.metrics(0),
-    snapshots: [{ ...sample(1000), avgHealth: Infinity }],
-  };
-  await f.send(invalid);
-  expect(f.app.store.get().lastSequence).toBe(-1);
-});
+effectTest(
+  "disconnect preserves the dashboard while an expired owner cannot change it",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.hello();
+      yield* f.send(f.metrics(0));
+      yield* f.dispatch({ type: "disconnected", senderId: "owner" });
+      yield* f.send(f.metrics(1));
+      expect(f.app.store.get().phase).toBe("disconnected");
+      expect(f.app.store.get().metrics.get("instance")?.snapshots).toHaveLength(
+        1,
+      );
+    }),
+);
 
-test("scoped startup runs once and releases every listener", async () => {
-  const f = await fixture();
-  f.app.start();
-  f.app.start();
-  await Bun.sleep(10);
-  expect(f.counts().starts).toBe(1);
-  expect(f.listeners.size).toBe(1);
-  await f.hello();
-  await f.send(f.metrics(0));
-  await Effect.runPromise(f.clock.adjust("31 seconds"));
-  await Bun.sleep(10);
-  expect(f.app.store.get().phase).toBe("disconnected");
-  await f.app.dispose();
-  expect(f.listeners.size).toBe(0);
-  expect(f.counts().stops).toBe(1);
-});
+effectTest(
+  "malformed, oversized, and incompatible commands do not claim the display",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      for (const value of [
+        null,
+        [],
+        { type: "HELLO" },
+        { data: "x".repeat(MAX_PAYLOAD_BYTES) },
+      ])
+        yield* f.send(value);
+      yield* f.send({
+        type: "HELLO",
+        version: PROTOCOL_VERSION + 1,
+        requestId: "request",
+        sessionId: "session",
+      });
+      expect(f.app.store.get().ownerId).toBeNull();
+      expect(
+        f.replies.every(
+          ({ senderId, message }) =>
+            senderId === "owner" && message.type === "ERROR",
+        ),
+      ).toBe(true);
+      yield* f.hello();
+      const invalid = {
+        ...f.metrics(0),
+        snapshots: [{ ...sample(1000), avgHealth: Infinity }],
+      };
+      yield* f.send(invalid);
+      expect(f.app.store.get().lastSequence).toBe(-1);
+    }),
+);
 
-test("dispose clears stored metrics", async () => {
-  const f = await fixture();
-  await f.hello();
-  await f.send(f.metrics(0));
-  expect(f.app.store.get().metrics.size).toBe(1);
-  await f.app.dispose();
-  expect(f.app.store.get().metrics.size).toBe(0);
-});
+effectTest("scoped startup runs once and releases every listener", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.app.start();
+    f.app.start();
+    yield* Effect.sleep("10 millis");
+    expect(f.counts().starts).toBe(1);
+    expect(f.listeners.size).toBe(1);
+    yield* f.hello();
+    yield* f.send(f.metrics(0));
+    yield* f.clock.adjust("31 seconds");
+    yield* Effect.sleep("10 millis");
+    expect(f.app.store.get().phase).toBe("disconnected");
+    yield* f.dispose;
+    expect(f.listeners.size).toBe(0);
+    expect(f.counts().stops).toBe(1);
+  }),
+);
 
-test("settings validate and apply only to the owner", async () => {
-  const f = await fixture();
-  await f.hello();
-  const settings = { ...DEFAULT_SETTINGS, scale: "large" } as const;
-  await f.send(
-    { type: "SETTINGS", requestId: "settings", sessionId: "session", settings },
-    "intruder",
-  );
-  expect(f.app.store.get().settings.scale).toBe("normal");
-  await f.send({
-    type: "SETTINGS",
-    requestId: "settings",
-    sessionId: "session",
-    settings,
-  });
-  expect(f.app.store.get().settings.scale).toBe("large");
-});
+effectTest("dispose clears stored metrics", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    yield* f.hello();
+    yield* f.send(f.metrics(0));
+    expect(f.app.store.get().metrics.size).toBe(1);
+    yield* f.dispose;
+    expect(f.app.store.get().metrics.size).toBe(0);
+  }),
+);
+
+effectTest("settings validate and apply only to the owner", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    yield* f.hello();
+    const settings = { ...DEFAULT_SETTINGS, scale: "large" } as const;
+    yield* f.send(
+      {
+        type: "SETTINGS",
+        requestId: "settings",
+        sessionId: "session",
+        settings,
+      },
+      "intruder",
+    );
+    expect(f.app.store.get().settings.scale).toBe("normal");
+    yield* f.send({
+      type: "SETTINGS",
+      requestId: "settings",
+      sessionId: "session",
+      settings,
+    });
+    expect(f.app.store.get().settings.scale).toBe("large");
+  }),
+);
 
 test("history stays sorted and bounded", () => {
   const history = Array.from({ length: MAX_SNAPSHOTS + 50 }, (_, i) =>
@@ -263,10 +291,14 @@ test("history stays sorted and bounded", () => {
   expect(merged.at(-1)?.timestamp).toBe(MAX_SNAPSHOTS + 49);
 });
 
-test("a late CAF ready event cannot replace an established connection", async () => {
-  const f = await fixture();
-  await f.hello();
-  await f.app.dispatch({ type: "ready" });
-  expect(f.app.store.get().phase).toBe("connected");
-  expect(f.app.store.get().ownerId).toBe("owner");
-});
+effectTest(
+  "a late CAF ready event cannot replace an established connection",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.hello();
+      yield* f.dispatch({ type: "ready" });
+      expect(f.app.store.get().phase).toBe("connected");
+      expect(f.app.store.get().ownerId).toBe("owner");
+    }),
+);
