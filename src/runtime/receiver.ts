@@ -16,7 +16,7 @@ import {
   Cause,
   Clock,
   Effect,
-  Fiber,
+  type Fiber,
   type Layer,
   ManagedRuntime,
   Option,
@@ -350,12 +350,16 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
       );
     },
     dispose: () => {
-      disposal ??= (async () => {
-        if (fiber !== undefined)
-          await runtime.runPromise(Fiber.interrupt(fiber));
-        await runtime.dispose();
-        patch({ metrics: new Map() });
-      })();
+      // Disposing the runtime interrupts and awaits the receiver fiber it forked.
+      disposal ??= runtime.runPromise(
+        runtime.disposeEffect.pipe(
+          Effect.andThen(
+            Effect.sync(() => {
+              patch({ metrics: new Map() });
+            }),
+          ),
+        ),
+      );
       return disposal;
     },
   };

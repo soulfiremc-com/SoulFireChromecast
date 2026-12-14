@@ -2,14 +2,14 @@ import type { MetricsSnapshot } from "@soulfiremc/cast-protocol";
 import { barY, defineChart, dot, lineY } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
-import { Record } from "effect";
+import { DateTime, Record } from "effect";
 import { useMemo } from "react";
 
 import { MetricChart } from "@/components/MetricChart";
 import type { MetricsData } from "@/runtime/receiver";
 
 const time = (value: number) =>
-  new Date(value).toLocaleTimeString([], {
+  DateTime.formatLocal(DateTime.makeUnsafe(value), {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",

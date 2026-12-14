@@ -18,6 +18,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
+import { DateTime } from "effect";
 import { useMemo } from "react";
 
 import {
@@ -35,6 +36,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Diagnostic, Receiver } from "@/runtime/receiver";
+
+// Matches Date#toLocaleTimeString in the display's locale and time zone.
+const timeOfDay = (timestamp: number) =>
+  DateTime.formatLocal(DateTime.makeUnsafe(timestamp), {
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+  });
 
 const rootRoute = createRootRouteWithContext<{ receiver: Receiver }>()({
   component: Shell,
@@ -106,7 +115,7 @@ function Shell() {
           </span>
           <span>
             {latest !== undefined
-              ? `Updated ${new Date(latest.timestamp).toLocaleTimeString()}`
+              ? `Updated ${timeOfDay(latest.timestamp)}`
               : "No metrics received"}
           </span>
         </div>
@@ -272,7 +281,7 @@ const columns: ColumnDef<typeof features, Diagnostic>[] = [
   {
     accessorKey: "timestamp",
     header: "Time",
-    cell: ({ row }) => new Date(row.original.timestamp).toLocaleTimeString(),
+    cell: ({ row }) => timeOfDay(row.original.timestamp),
   },
   { accessorKey: "event", header: "Event" },
 ];
