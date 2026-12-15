@@ -8,7 +8,7 @@
     "build": "tsc && vite build && bun scripts/write-build-output.ts",
     "typecheck": "tsrs --noEmit && tsrs -p tests --noEmit && tsrs -p scripts --noEmit",
     "fix": "oxlint --fix && oxfmt",
-    "lint:effect": "bun check-effect.ts",
+    "lint:effect": "oxlint --type-aware -c .oxlint-effect.json --deny-warnings .",
     "lint": "oxlint && bun run lint:effect",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
