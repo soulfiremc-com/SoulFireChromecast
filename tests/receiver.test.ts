@@ -36,6 +36,10 @@ function sample(timestamp: number): MetricsSnapshot {
     disconnections: 0,
   };
 }
+// The receiver echoes request ids. They only need to be unique within this file.
+let requests = 0;
+const requestId = () => `request-${++requests}`;
+
 function metrics(
   sequence: number,
   snapshots = [sample(sequence + 1000)],
@@ -44,7 +48,7 @@ function metrics(
 ): SenderMessage {
   return {
     type: "METRICS",
-    requestId: crypto.randomUUID(),
+    requestId: requestId(),
     sessionId: "session",
     sequence,
     instanceId,
@@ -101,7 +105,7 @@ const fixture = Effect.gen(function* () {
       {
         type: "HELLO",
         version: PROTOCOL_VERSION,
-        requestId: crypto.randomUUID(),
+        requestId: requestId(),
         sessionId,
       },
       senderId,
