@@ -56,6 +56,65 @@
     "src/components/ui/**"
   ],
   "rules": {
+    // Effect code runs at the runtime boundary only. The Effect lint pass uses the same list.
+    "eslint/no-restricted-properties": [
+      "error",
+      {
+        "object": "Effect",
+        "property": "runPromise",
+        "message": "Compose effects and run once at the runtime boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runPromiseExit",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runPromiseWith",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runSync",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runFork",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runSyncExit",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runCallback",
+        "message": "Keep runtime execution at the application boundary."
+      },
+      {
+        "object": "Effect",
+        "property": "runForkWith"
+      },
+      {
+        "object": "Effect",
+        "property": "runSyncWith"
+      },
+      {
+        "object": "Effect",
+        "property": "runPromiseExitWith"
+      },
+      {
+        "object": "Effect",
+        "property": "runSyncExitWith"
+      },
+      {
+        "object": "Effect",
+        "property": "runCallbackWith"
+      }
+    ],
     "eslint/no-duplicate-imports": [
       "error",
       { "allowSeparateTypeImports": true }
@@ -443,7 +502,12 @@
       }
     },
     {
-      "files": ["scripts/**/*.ts", "vite.config.ts", "cloudflare.config.ts"],
+      "files": [
+        "scripts/**/*.ts",
+        "tests/**/*.ts",
+        "vite.config.ts",
+        "cloudflare.config.ts"
+      ],
       "rules": {
         "effecttsgo/global-date": "error",
         "effecttsgo/global-json": "error",
