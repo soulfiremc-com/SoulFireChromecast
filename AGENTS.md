@@ -15,7 +15,7 @@
 ## Effect lint
 
 - `bun run lint:effect` runs the type-aware Effect pass with `.oxlint-effect.json`. It must report zero findings, including warnings.
-- The Effect pass also bans `throw` and `try` statements (`effect-native/no-throw` and `effect-native/no-try`, from the local Oxlint plugin `lint/effect-native.mjs`) and Promise chains with `.then`, `.catch` or `.finally` (`promise/prefer-await-to-then`). Fail with a `Schema.TaggedError`, use `Effect.try`, `Effect.tryPromise` or `Effect.ensuring`, and compose Effects. Allow an exception only where an outside API requires it, with a reason.
+- The Effect pass also bans `throw` and `try` statements (`effect-native/no-throw` and `effect-native/no-try`, from the local Oxlint plugin `lint/effect-native.mjs`) and Promise chains with `.then`, `.catch` or `.finally` (`effect-native/no-promise-chain`). Fail with a `Schema.TaggedError`, use `Effect.try`, `Effect.tryPromise` or `Effect.ensuring`, and compose Effects. Allow an exception only where an outside API requires it, with a reason.
 
 ## React conventions
 
