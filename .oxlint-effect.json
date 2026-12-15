@@ -41,11 +41,12 @@
     // inherit unstable Effect modules, so the override below turns it back on for the
     // published packages only.
     "effecttsgo/unstable-api-usage": "off",
-    // Start collection and string rules in services. Existing project rules remain in force elsewhere.
+    // Array and string rules start in services (see the override below). Number and record rules
+    // apply everywhere.
     "effecttsgo/prefer-effect-array": "off",
     "effecttsgo/prefer-effect-string": "off",
-    "effecttsgo/prefer-effect-number": "off",
-    "effecttsgo/prefer-effect-record": "off",
+    "effecttsgo/prefer-effect-number": "error",
+    "effecttsgo/prefer-effect-record": "error",
     "eslint/no-restricted-properties": [
       "error",
       {
