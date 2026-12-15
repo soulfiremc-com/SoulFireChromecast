@@ -21,8 +21,8 @@ import.meta.hot?.dispose(() => {
   void receiver.dispose();
 });
 
-const root = document.querySelector("#root");
-if (root === null) throw new Error("The receiver root element is missing.");
+// index.html provides #root. Without it, render into the body rather than leave the receiver blank.
+const root = document.querySelector("#root") ?? document.body;
 createRoot(root).render(
   <React.StrictMode>
     <App router={router} />
