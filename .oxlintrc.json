@@ -59,6 +59,7 @@
     "src/components/ui/**"
   ],
   "rules": {
+    "unicorn/no-useless-switch-case": "error",
     // Effect code runs at the runtime boundary only. The Effect lint pass uses the same list.
     "eslint/no-restricted-properties": [
       "error",
