@@ -2,7 +2,8 @@
 // When you remove an exception, lower the matching baseline number.
 // See AGENTS.md, UI lint policy.
 
-import { Record } from "effect";
+import * as BunRuntime from "@effect/platform-bun/BunRuntime";
+import { Cause, Console, Effect, Record } from "effect";
 
 interface ExceptionCounts {
   /** File globs in overrides that change a shadcn/* rule. */
@@ -171,29 +172,38 @@ export function compareWithBaseline(
   });
 }
 
+const readText = (path: string) =>
+  Effect.tryPromise({
+    try: () => Bun.file(path).text(),
+    catch: (cause) => new Cause.UnknownError(cause, `Cannot read ${path}`),
+  });
+
 if (import.meta.main) {
-  const config: unknown = Bun.JSONC.parse(await Bun.file(configPath).text());
-  const read = (extensions: string) => {
-    const paths: string[] = [];
-    for (const root of sourceRoots) {
-      paths.push(...new Bun.Glob(`${root}/**/*.${extensions}`).scanSync("."));
-    }
-    return Promise.all(
-      paths
-        .filter((path) => !path.includes("node_modules"))
-        .map((path) => Bun.file(path).text()),
-    );
-  };
-  const sources = await read("{ts,tsx}");
-  const css = await read("css");
-  const problems = compareWithBaseline(
-    countExceptions(config, sources, css),
-    baseline,
+  BunRuntime.runMain(
+    Effect.gen(function* () {
+      const configText = yield* readText(configPath);
+      const config: unknown = Bun.JSONC.parse(configText);
+      const read = (extensions: string) => {
+        const paths: string[] = [];
+        for (const root of sourceRoots)
+          paths.push(
+            ...new Bun.Glob(`${root}/**/*.${extensions}`).scanSync("."),
+          );
+        return Effect.forEach(
+          paths.filter((path) => !path.includes("node_modules")),
+          readText,
+          { concurrency: 16 },
+        );
+      };
+      const sources = yield* read("{ts,tsx}");
+      const css = yield* read("css");
+      const problems = compareWithBaseline(
+        countExceptions(config, sources, css),
+        baseline,
+      );
+      for (const problem of problems)
+        yield* Console.error(`UI lint exceptions: ${problem}`);
+      if (problems.length > 0) process.exitCode = 1;
+    }),
   );
-  for (const problem of problems) {
-    process.stderr.write(`UI lint exceptions: ${problem}\n`);
-  }
-  if (problems.length > 0) {
-    process.exitCode = 1;
-  }
 }
