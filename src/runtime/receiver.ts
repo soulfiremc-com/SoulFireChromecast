@@ -304,7 +304,7 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
             yield* Effect.acquireRelease(
               Effect.sync(() =>
                 platform.subscribe((event) => {
-                  if (Queue.offerUnsafe(queue, event)) {
+                  if (runtime.runSync(Queue.offer(queue, event))) {
                     dropping = false;
                   } else if (!dropping) {
                     dropping = true;
