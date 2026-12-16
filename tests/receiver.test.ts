@@ -228,6 +228,24 @@ effectTest(
     }),
 );
 
+effectTest("a burst that fills the receiver queue reports one diagnostic", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    f.app.start();
+    yield* Effect.yieldNow.pipe(
+      Effect.repeat({ until: () => f.listeners.size > 0 }),
+      Effect.timeout("1 second"),
+    );
+    for (const listener of f.listeners) {
+      for (let i = 0; i < 256; i++) listener({ type: "ready" });
+    }
+    const warnings = f.app.store
+      .get()
+      .diagnostics.filter(({ event }) => event.includes("queue full"));
+    expect(warnings).toHaveLength(1);
+  }),
+);
+
 effectTest("scoped startup runs once and releases every listener", () =>
   Effect.gen(function* () {
     const f = yield* fixture;

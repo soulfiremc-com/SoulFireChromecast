@@ -298,10 +298,18 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
         (queue) =>
           Effect.gen(function* () {
             const platform = yield* ReceiverPlatform;
+            // CAF delivers events synchronously. Bound the backlog and report
+            // each burst of dropped events once so diagnostics stay useful.
+            let dropping = false;
             yield* Effect.acquireRelease(
               Effect.sync(() =>
                 platform.subscribe((event) => {
-                  Queue.offerUnsafe(queue, event);
+                  if (Queue.offerUnsafe(queue, event)) {
+                    dropping = false;
+                  } else if (!dropping) {
+                    dropping = true;
+                    record("Receiver event queue full, dropping events");
+                  }
                 }),
               ),
               (unsubscribe) => Effect.sync(unsubscribe),
