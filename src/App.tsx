@@ -18,7 +18,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { DateTime } from "effect";
+import { Option, DateTime } from "effect";
 import { useMemo } from "react";
 
 import {
@@ -39,11 +39,17 @@ import type { Diagnostic, Receiver } from "@/runtime/receiver";
 
 // Matches Date#toLocaleTimeString in the display's locale and time zone.
 const timeOfDay = (timestamp: number) =>
-  DateTime.formatLocal(DateTime.makeUnsafe(timestamp), {
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-  });
+  DateTime.make(timestamp).pipe(
+    Option.match({
+      onNone: () => "—",
+      onSome: (date) =>
+        DateTime.formatLocal(date, {
+          hour: "numeric",
+          minute: "numeric",
+          second: "numeric",
+        }),
+    }),
+  );
 
 const rootRoute = createRootRouteWithContext<{ receiver: Receiver }>()({
   component: Shell,

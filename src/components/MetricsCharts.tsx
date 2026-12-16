@@ -2,18 +2,24 @@ import type { MetricsSnapshot } from "@soulfiremc/cast-protocol";
 import { barY, defineChart, dot, lineY } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
-import { DateTime, Record } from "effect";
+import { Option, DateTime, Record } from "effect";
 import { useMemo } from "react";
 
 import { MetricChart } from "@/components/MetricChart";
 import type { MetricsData } from "@/runtime/receiver";
 
 const time = (value: number) =>
-  DateTime.formatLocal(DateTime.makeUnsafe(value), {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  DateTime.make(value).pipe(
+    Option.match({
+      onNone: () => "—",
+      onSome: (date) =>
+        DateTime.formatLocal(date, {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        }),
+    }),
+  );
 const number = new Intl.NumberFormat(undefined, {
   notation: "compact",
   maximumFractionDigits: 1,
