@@ -246,6 +246,38 @@ effectTest("a burst that fills the receiver queue reports one diagnostic", () =>
   }),
 );
 
+for (const event of [
+  { type: "shutdown" },
+  { type: "disconnected", senderId: "owner" },
+] satisfies ReceiverEvent[]) {
+  effectTest(`a full metrics queue preserves ${event.type}`, () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.hello();
+      f.app.start();
+      yield* Effect.yieldNow.pipe(
+        Effect.repeat({ until: () => f.listeners.size > 0 }),
+        Effect.timeout("1 second"),
+      );
+      for (const listener of f.listeners) {
+        for (let i = 0; i < 256; i++)
+          listener({
+            type: "message",
+            senderId: "owner",
+            payload: f.metrics(i),
+          });
+        listener(event);
+      }
+      yield* Effect.yieldNow.pipe(
+        Effect.repeat({ until: () => f.app.store.get().ownerId === null }),
+        Effect.timeout("2 seconds"),
+      );
+      expect(f.app.store.get().phase).toBe("disconnected");
+      expect(f.app.store.get().lastSequence).toBeGreaterThan(-1);
+    }),
+  );
+}
+
 effectTest("scoped startup runs once and releases every listener", () =>
   Effect.gen(function* () {
     const f = yield* fixture;

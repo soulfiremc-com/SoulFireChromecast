@@ -298,18 +298,25 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
         (queue) =>
           Effect.gen(function* () {
             const platform = yield* ReceiverPlatform;
-            // CAF delivers events synchronously. Bound the backlog and report
-            // each burst of dropped events once so diagnostics stay useful.
+            // Keep a single FIFO so an older HELLO cannot reclaim ownership
+            // after disconnect. Only CAF lifecycle events may exceed the cap.
             let dropping = false;
             yield* Effect.acquireRelease(
               Effect.sync(() =>
                 platform.subscribe((event) => {
-                  if (runtime.runSync(Queue.offer(queue, event))) {
-                    dropping = false;
-                  } else if (!dropping) {
+                  const full = runtime.runSync(Queue.size(queue)) >= 128;
+                  if (
+                    full &&
+                    event.type !== "shutdown" &&
+                    event.type !== "disconnected"
+                  ) {
+                    if (!dropping)
+                      record("Receiver event queue full, dropping events");
                     dropping = true;
-                    record("Receiver event queue full, dropping events");
+                    return;
                   }
+                  if (!full) dropping = false;
+                  runtime.runSync(Queue.offer(queue, event));
                 }),
               ),
               (unsubscribe) => Effect.sync(unsubscribe),
@@ -318,7 +325,6 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
               Effect.sync(platform.stop),
             );
           }),
-        { bufferSize: 128, strategy: "dropping" },
       );
       fiber = runtime.runFork(
         Effect.all(
