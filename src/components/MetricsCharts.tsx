@@ -2,7 +2,7 @@ import type { MetricsSnapshot } from "@soulfiremc/cast-protocol";
 import { barY, defineChart, dot, lineY } from "@tanstack/charts";
 import { scaleBand } from "@tanstack/charts/scales/band";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
-import { Option, DateTime, Record } from "effect";
+import { Array as Arr, Order, Option, DateTime, Record, pipe } from "effect";
 import { useMemo } from "react";
 
 import { MetricChart } from "@/components/MetricChart";
@@ -208,14 +208,15 @@ export function PositionChart({
 }) {
   const dimensions = useMemo(
     () =>
-      [...new Set(positions.map((position) => position.dimension))]
-        .sort()
-        .map((dimension) => ({
-          dimension,
-          positions: positions.filter(
-            (position) => position.dimension === dimension,
-          ),
-        })),
+      pipe(
+        new Set(positions.map((position) => position.dimension)),
+        Arr.sortBy(Order.String),
+      ).map((dimension) => ({
+        dimension,
+        positions: positions.filter(
+          (position) => position.dimension === dimension,
+        ),
+      })),
     [positions],
   );
   return dimensions.length > 0 ? (

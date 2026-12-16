@@ -10,7 +10,7 @@ import {
   type ReceiverMessage,
   type SenderMessage,
 } from "@soulfiremc/cast-protocol";
-import { Clock, Effect, Layer } from "effect";
+import { Array as Arr, Clock, Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 
 import { type ReceiverEvent, ReceiverPlatform } from "../src/runtime/platform";
@@ -305,7 +305,7 @@ test("history stays sorted and bounded", () => {
   const history = Array.from({ length: MAX_SNAPSHOTS + 50 }, (_, i) =>
     sample(i),
   );
-  const merged = mergeSnapshots([...history].reverse(), [
+  const merged = mergeSnapshots(Arr.reverse(history), [
     sample(MAX_SNAPSHOTS + 1),
   ]);
   expect(merged).toHaveLength(MAX_SNAPSHOTS);

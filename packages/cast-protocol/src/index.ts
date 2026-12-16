@@ -1,4 +1,4 @@
-import { Result, Schema } from "effect";
+import { Array as Arr, Order, Result, Schema, pipe } from "effect";
 
 export const CAST_APP_ID = "3F768D1D";
 export const CAST_NAMESPACE = "urn:x-cast:com.soulfiremc";
@@ -171,9 +171,15 @@ export function mergeSnapshots(
 ): MetricsSnapshot[] {
   const byTime = new Map(previous.map((sample) => [sample.timestamp, sample]));
   for (const sample of incoming) byTime.set(sample.timestamp, sample);
-  return [...byTime.values()]
-    .sort((a, b) => a.timestamp - b.timestamp)
-    .slice(-MAX_SNAPSHOTS);
+  return pipe(
+    byTime.values(),
+    Arr.sortBy(
+      Order.mapInput(
+        Order.Number,
+        (sample: MetricsSnapshot) => sample.timestamp,
+      ),
+    ),
+  ).slice(-MAX_SNAPSHOTS);
 }
 
 const encodePayload = Schema.encodeResult(
