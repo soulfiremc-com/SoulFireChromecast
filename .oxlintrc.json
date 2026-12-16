@@ -59,6 +59,9 @@
     "src/components/ui/**"
   ],
   "rules": {
+    "unicorn/no-process-exit": "error",
+    "promise/no-multiple-resolved": "error",
+    "promise/no-nesting": "error",
     "unicorn/no-useless-switch-case": "error",
     // Effect code runs at the runtime boundary only. The Effect lint pass uses the same list.
     "eslint/no-restricted-properties": [
@@ -149,7 +152,7 @@
         "null": "ignore"
       }
     ],
-    "eslint/no-await-in-loop": "off",
+    "eslint/no-await-in-loop": "error",
     "import/no-cycle": [
       "error",
       {
@@ -177,7 +180,7 @@
     "eslint/no-warning-comments": "off",
     "eslint/no-negated-condition": "off",
     "unicorn/no-negated-condition": "off",
-    "eslint/require-await": "off",
+    "eslint/require-await": "error",
     "typescript/strict-boolean-expressions": "off",
     "eslint/no-redeclare": "off",
     "typescript/consistent-type-definitions": ["error", "interface"],

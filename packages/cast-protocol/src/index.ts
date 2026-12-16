@@ -182,5 +182,9 @@ const encodePayload = Schema.encodeResult(
 const utf8 = new TextEncoder();
 
 export function payloadBytes(payload: unknown): number {
-  return utf8.encode(Result.getOrThrow(encodePayload(payload))).byteLength;
+  // Unencodable payloads must fail the receiver's size check.
+  return Result.match(encodePayload(payload), {
+    onFailure: () => Number.POSITIVE_INFINITY,
+    onSuccess: (text) => utf8.encode(text).byteLength,
+  });
 }
