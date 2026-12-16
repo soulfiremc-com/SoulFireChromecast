@@ -95,7 +95,7 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
     }));
   };
 
-  const handle = (event: ReceiverEvent) =>
+  const handle = (event: ReceiverEvent, identify?: (id: string) => void) =>
     Effect.gen(function* () {
       const platform = yield* ReceiverPlatform;
       const now = yield* Clock.currentTimeMillis;
@@ -148,6 +148,12 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
         return;
       }
       const message = decoded.value;
+      if (
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
+          message.requestId,
+        )
+      )
+        identify?.(message.requestId);
       const request = {
         requestId: message.requestId,
         sessionId: message.sessionId,
@@ -300,7 +306,8 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
             const platform = yield* ReceiverPlatform;
             // Keep a single FIFO so an older HELLO cannot reclaim ownership
             // after disconnect. Only CAF lifecycle events may exceed the cap.
-            let dropping = false;
+            let dropped = 0;
+            let burstId = 0;
             yield* Effect.acquireRelease(
               Effect.sync(() =>
                 platform.subscribe((event) => {
@@ -310,12 +317,24 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
                     event.type !== "shutdown" &&
                     event.type !== "disconnected"
                   ) {
-                    if (!dropping)
-                      record("Receiver event queue full, dropping events");
-                    dropping = true;
+                    dropped++;
+                    const summary = `Receiver event queue full, dropped ${dropped}`;
+                    if (dropped === 1) {
+                      record(summary);
+                      burstId = diagnosticId;
+                    } else {
+                      store.setState((state) => ({
+                        ...state,
+                        diagnostics: state.diagnostics.map((item) =>
+                          item.id === burstId
+                            ? { ...item, event: summary }
+                            : item,
+                        ),
+                      }));
+                    }
                     return;
                   }
-                  if (!full) dropping = false;
+                  if (!full) dropped = 0;
                   runtime.runSync(Queue.offer(queue, event));
                 }),
               ),
@@ -329,35 +348,47 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
       fiber = runtime.runFork(
         Effect.all(
           [
-            Stream.runForEach(events, (event) =>
-              handle(event).pipe(
+            Stream.runForEach(events, (event) => {
+              let requestId = "unavailable";
+              return handle(event, (id) => {
+                requestId = id;
+              }).pipe(
                 Effect.catchCause((cause) =>
                   Effect.gen(function* () {
+                    if (Cause.hasInterruptsOnly(cause))
+                      return yield* Effect.interrupt;
+                    record(
+                      `Cast message processing failed (request ${requestId})`,
+                    );
                     patch({
                       phase: "failed",
                       error:
                         "The receiver could not process a message. Reconnect from SoulFire.",
                     });
-                    yield* Effect.logError(
+                    return yield* Effect.logError(
                       "Cast message processing failed",
-                      cause,
+                    ).pipe(
+                      Effect.annotateLogs({ requestId, eventType: event.type }),
                     );
                   }),
                 ),
-              ),
-            ),
+              );
+            }),
             Effect.forever(tick.pipe(Effect.andThen(Effect.sleep("1 second")))),
           ],
           { concurrency: "unbounded", discard: true },
         ).pipe(
           Effect.catchCause((cause) =>
             Effect.gen(function* () {
+              if (Cause.hasInterruptsOnly(cause))
+                return yield* Effect.interrupt;
+              record("Cast receiver startup failed");
               patch({
                 phase: "failed",
                 error:
                   "The Cast runtime is unavailable. Launch this display from SoulFire.",
               });
-              yield* Effect.logError("Cast receiver startup failed", cause);
+              return yield* Effect.logError("Cast receiver startup failed");
             }),
           ),
         ),

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import assert from "node:assert/strict";
 
 import {
   DEFAULT_SETTINGS,
@@ -70,6 +71,7 @@ const fixture = Effect.gen(function* () {
   const clock = yield* TestClock.make();
   const replies: { senderId: string; message: ReceiverMessage }[] = [];
   const listeners = new Set<(event: ReceiverEvent) => void>();
+  let rejectReplies = false;
   let starts = 0,
     stops = 0;
   const platform = Layer.succeed(ReceiverPlatform, {
@@ -88,6 +90,7 @@ const fixture = Effect.gen(function* () {
       };
     },
     send: (senderId, message) => {
+      if (rejectReplies) assert.fail("private-marker");
       replies.push({ senderId, message });
     },
   });
@@ -120,6 +123,9 @@ const fixture = Effect.gen(function* () {
     send,
     hello,
     metrics,
+    failReplies: () => {
+      rejectReplies = true;
+    },
     counts: () => ({ starts, stops }),
   };
 });
@@ -243,6 +249,7 @@ effectTest("a burst that fills the receiver queue reports one diagnostic", () =>
       .get()
       .diagnostics.filter(({ event }) => event.includes("queue full"));
     expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.event).toMatch(/dropped 12[78]|dropped 129/u);
   }),
 );
 
@@ -356,3 +363,40 @@ effectTest(
       expect(f.app.store.get().ownerId).toBe("owner");
     }),
 );
+
+for (const id of [
+  "bcbb1261-f200-4d90-bfab-b92f2fe3a92b",
+  "private-marker?token=secret",
+]) {
+  effectTest(
+    `message failures record only ${id.startsWith("private") ? "a fallback" : "the request UUID"}`,
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        f.failReplies();
+        f.app.start();
+        yield* Effect.yieldNow.pipe(
+          Effect.repeat({ until: () => f.listeners.size > 0 }),
+          Effect.timeout("1 second"),
+        );
+        for (const listener of f.listeners)
+          listener({
+            type: "message",
+            senderId: "owner",
+            payload: {
+              type: "HELLO",
+              requestId: id,
+              sessionId: "session",
+              version: PROTOCOL_VERSION,
+            },
+          });
+        yield* Effect.yieldNow.pipe(
+          Effect.repeat({ until: () => f.app.store.get().phase === "failed" }),
+          Effect.timeout("1 second"),
+        );
+        expect(f.app.store.get().diagnostics.at(-1)?.event).toBe(
+          `Cast message processing failed (request ${id.startsWith("private") ? "unavailable" : id})`,
+        );
+      }),
+  );
+}
