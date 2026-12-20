@@ -2,6 +2,7 @@ lefthook: bunx --no-install lefthook
 min_version: 2.2.2
 
 pre-commit:
+  piped: true
   commands:
     oxlint:
       glob: "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"
@@ -14,9 +15,42 @@ pre-commit:
     ui-lint-exceptions:
       glob: "{.oxlintrc.json,scripts/check-ui-lint-exceptions*.ts,**/*.{ts,tsx,css}}"
       run: bun test scripts && bun run lint:ui-exceptions
+    whitespace:
+      run: git diff --cached --check
+    secrets:
+      run: bun scripts/check-staged-secrets.ts
 
 pre-push:
+  commands:
+    verify-push:
+      use_stdin: true
+      run: sh .lefthook/push.sh
+
+push-checks:
+  # The pre-push wrapper overrides this default with the actual updated paths.
+  files: git ls-files
   commands:
     types:
       glob: "*.{ts,tsx,json,jsonc}"
       run: bun run typecheck
+    validation:
+      glob:
+        [
+          "*.ts",
+          "*.tsx",
+          "*.js",
+          "*.jsx",
+          "*.mjs",
+          "*.cjs",
+          "*.mts",
+          "*.cts",
+          "*.css",
+          "*.json",
+          "*.jsonc",
+          "bun.lock",
+          "package-lock.json",
+          "*.astro",
+          "*.vue",
+          "*.svelte",
+        ]
+      run: bun run check && bun run test

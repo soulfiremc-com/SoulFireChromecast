@@ -44,6 +44,8 @@
     "@cloudflare/config": "1.1.1",
     "@effect/platform-bun": "4.2.1",
     "@effect/tsgo": "0.76.2",
+    "@secretlint/core": "13.1.0",
+    "@secretlint/secretlint-rule-preset-recommend": "13.1.0",
     "@shadcn/lint": "0.2.5",
     "@tanstack/eslint-plugin-router": "1.163.0",
     "@types/bun": "^1.4.4",
