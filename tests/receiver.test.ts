@@ -71,6 +71,7 @@ const fixture = Effect.gen(function* () {
   const clock = yield* TestClock.make();
   const replies: { senderId: string; message: ReceiverMessage }[] = [];
   const listeners = new Set<(event: ReceiverEvent) => void>();
+  let displayState = "";
   let rejectReplies = false;
   let starts = 0,
     stops = 0;
@@ -82,7 +83,9 @@ const fixture = Effect.gen(function* () {
     stop: () => {
       stops++;
     },
-    setState: () => {},
+    setState: (state) => {
+      displayState = state;
+    },
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {
@@ -126,6 +129,7 @@ const fixture = Effect.gen(function* () {
     failReplies: () => {
       rejectReplies = true;
     },
+    displayState: () => displayState,
     counts: () => ({ starts, stops }),
   };
 });
@@ -165,6 +169,58 @@ effectTest(
       ]);
       expect(f.app.store.get().lastSequence).toBe(1);
     }),
+);
+
+effectTest(
+  "a new cast starts with no readings from the disconnected project",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.hello();
+      yield* f.clock.adjust("2 seconds");
+      yield* f.send(f.metrics(0, [sample(2000)]));
+      yield* f.dispatch({ type: "disconnected", senderId: "owner" });
+      expect(f.app.store.get().metrics.get("instance")?.snapshots).toHaveLength(
+        1,
+      );
+
+      yield* f.hello("owner", "new-cast");
+      expect(f.app.store.get().instanceId).toBeNull();
+      expect(f.app.store.get().metrics.size).toBe(0);
+      yield* f.send({
+        type: "PING",
+        requestId: requestId(),
+        sessionId: "new-cast",
+      });
+      expect(f.replies.at(-1)?.message).toMatchObject({
+        type: "STATUS",
+        receivedAt: 0,
+        metricsAt: 0,
+        lastSequence: -1,
+      });
+      yield* f.send({
+        ...f.metrics(0, [sample(3000)], "other"),
+        sessionId: "new-cast",
+      });
+      expect(f.app.store.get().metrics.get("other")?.snapshots).toEqual([
+        sample(3000),
+      ]);
+    }),
+);
+
+effectTest("a repeated greeting on the active cast keeps its samples", () =>
+  Effect.gen(function* () {
+    const f = yield* fixture;
+    yield* f.hello();
+    yield* f.send(f.metrics(0, [sample(1000)]));
+    yield* f.hello();
+    expect(f.displayState()).toBe("instance");
+    yield* f.send(f.metrics(1, [sample(2000)]));
+    expect(f.app.store.get().metrics.get("instance")?.snapshots).toEqual([
+      sample(1000),
+      sample(2000),
+    ]);
+  }),
 );
 
 effectTest("instance changes require a reset and remove old history", () =>
@@ -298,6 +354,10 @@ effectTest("scoped startup runs once and releases every listener", () =>
     yield* f.clock.adjust("31 seconds");
     yield* Effect.sleep("10 millis");
     expect(f.app.store.get().phase).toBe("disconnected");
+    expect(f.displayState()).toBe("Disconnected");
+    expect(f.app.store.get().metrics.size).toBe(1);
+    yield* f.hello();
+    expect(f.app.store.get().metrics.size).toBe(0);
     yield* f.dispose;
     expect(f.listeners.size).toBe(0);
     expect(f.counts().stops).toBe(1);

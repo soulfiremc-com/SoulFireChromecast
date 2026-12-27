@@ -35,7 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { Diagnostic, Receiver } from "@/runtime/receiver";
+import type { Diagnostic, Receiver, ReceiverState } from "@/runtime/receiver";
 
 // Matches Date#toLocaleTimeString in the display's locale and time zone.
 const timeOfDay = (timestamp: number) =>
@@ -63,6 +63,37 @@ function useMetrics() {
     state.instanceId === null ? undefined : state.metrics.get(state.instanceId),
   );
 }
+function displayStatus(state: ReceiverState, timestamp: number | undefined) {
+  if (state.phase === "failed")
+    return { title: "Connection error", notice: state.error };
+  if (state.phase === "disconnected")
+    return {
+      title: "Disconnected",
+      notice:
+        "The SoulFire app disconnected. Use Reconnect in the app to resume this display.",
+    };
+  if (state.phase === "starting") return { title: "Starting", notice: null };
+  if (state.phase === "waiting")
+    return {
+      title: "Waiting for a connection",
+      notice:
+        "Choose a project and connect to this display from the Cast page in the SoulFire app.",
+    };
+  if (timestamp === undefined)
+    return {
+      title: "Waiting for metrics",
+      notice:
+        "The display is connected. Waiting for the first update from the SoulFire app.",
+    };
+  if (state.now - timestamp > STALE_AFTER_MS)
+    return {
+      title: "Data delayed",
+      notice:
+        "Metrics stopped updating. Check the SoulFire server connection in the SoulFire app.",
+    };
+  return { title: "Connected", notice: null };
+}
+
 function Shell() {
   const receiver = useReceiver();
   const state = useSelector(receiver.store, (value) => value);
@@ -78,17 +109,7 @@ function Shell() {
     void navigate({ to: "/diagnostics" });
   });
   const latest = data?.snapshots.at(-1);
-  const stale =
-    latest !== undefined && state.now - latest.timestamp > STALE_AFTER_MS;
-  const notice =
-    state.error ??
-    (state.phase === "disconnected"
-      ? "The SoulFire app disconnected. Use Reconnect in the app to resume this display."
-      : stale
-        ? "Metrics stopped updating. Check the SoulFire server connection in the SoulFire app."
-        : latest === undefined
-          ? "Choose a project and connect to this display from the Cast page in the SoulFire app."
-          : null);
+  const { title, notice } = displayStatus(state, latest?.timestamp);
   return (
     <div
       className={
@@ -104,21 +125,7 @@ function Shell() {
           </div>
         </div>
         <div className="receiver-status">
-          <span>
-            {state.phase === "connected"
-              ? stale
-                ? "Data delayed"
-                : latest !== undefined
-                  ? "Connected"
-                  : "Waiting for metrics"
-              : state.phase === "starting"
-                ? "Starting"
-                : state.phase === "waiting"
-                  ? "Waiting for a connection"
-                  : state.phase === "failed"
-                    ? "Connection error"
-                    : "Disconnected"}
-          </span>
+          <span>{title}</span>
           <span>
             {latest !== undefined
               ? `Updated ${timeOfDay(latest.timestamp)}`
@@ -135,13 +142,7 @@ function Shell() {
       </nav>
       {notice && (
         <Alert>
-          <AlertTitle>
-            {state.error !== null && state.error !== ""
-              ? "Connection error"
-              : stale
-                ? "Data delayed"
-                : "Cast display"}
-          </AlertTitle>
+          <AlertTitle>{title}</AlertTitle>
           <AlertDescription>{notice}</AlertDescription>
         </Alert>
       )}

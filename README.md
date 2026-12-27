@@ -13,7 +13,7 @@ Changing the project selection does not change an active cast. **Cast selected p
 
 After pressing Home on the TV, use **Show on TV** in the desktop app. This action restarts the SoulFire receiver and restores its history and settings. The app reports receiver readiness separately from visibility. Some devices cannot report visibility.
 
-**Stop casting** stops the receiver and releases the connection. A disconnected receiver retains its last charts and shows a recovery message. Samples more than 15 seconds old show a data-delay notice.
+**Stop casting** stops the receiver and releases the connection. While disconnected, the receiver keeps the last charts and shows how to reconnect. When a new cast starts, the receiver clears those charts and waits for its first update. During a cast, samples more than 15 seconds old show a data-delay notice.
 
 The desktop app must remain running. Metrics acquisition continues when the user changes pages or backgrounds the app. Credentials remain on the desktop.
 
@@ -35,8 +35,7 @@ Installation builds the local protocol package. `bun run dev` starts Vite for re
 ## Architecture
 
 - Effect v4 owns startup, CAF event streams, validation, time, and resource cleanup.
-- TanStack Store holds receiver connection status, sender ownership, visibility, and display settings.
-- TanStack Query holds bounded metrics histories, keyed by instance.
+- TanStack Store holds receiver connection status, sender ownership, visibility, display settings, and the active project's metrics history.
 - TanStack Router uses memory history for Overview, Details, and Connection views. Navigation preserves the Cast launch URL.
 - TanStack Charts draws the metrics. TanStack Table sorts connection events. TanStack Hotkeys provides keyboard navigation with `1`, `2`, and `3`.
 
@@ -70,7 +69,7 @@ Before release, run this sequence on the supported TV models:
 2. Press Home, then use Show on TV and confirm that history returns.
 3. Navigate away from the desktop instance overview and background the app.
 4. Interrupt the network, restore it, and confirm reconnection.
-5. Restart the desktop app and reconnect.
+5. Restart the desktop app and reconnect to another project. Confirm that the previous name and values disappear before the first update.
 6. Connect from a second copy of the desktop app and confirm the ownership response.
 7. Stop casting and confirm that the receiver closes.
 

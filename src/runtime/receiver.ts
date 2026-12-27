@@ -62,6 +62,13 @@ export interface ReceiverState {
   readonly metrics: ReadonlyMap<string, MetricsData>;
 }
 
+const emptyReadings = () => ({
+  instanceId: null,
+  lastSequence: -1,
+  receivedAt: 0,
+  metrics: new Map<string, MetricsData>(),
+});
+
 export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
   const runtime = ManagedRuntime.make(layer);
   const store = createStore<ReceiverState>({
@@ -69,15 +76,12 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
     visibility: "unknown",
     ownerId: null,
     sessionId: null,
-    instanceId: null,
-    lastSequence: -1,
+    ...emptyReadings(),
     lastSeen: 0,
-    receivedAt: 0,
     now: 0,
     error: null,
     settings: DEFAULT_SETTINGS,
     diagnostics: [],
-    metrics: new Map(),
   });
   let disposal: Promise<void> | undefined;
   let diagnosticId = 0;
@@ -94,6 +98,23 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
       ].slice(-100),
     }));
   };
+
+  const disconnect = (reason: string) =>
+    Effect.gen(function* () {
+      const platform = yield* ReceiverPlatform;
+      patch({ ownerId: null, sessionId: null, phase: "disconnected" });
+      record(reason);
+      yield* Effect.try({
+        try: () => {
+          platform.setState("Disconnected");
+        },
+        catch: (cause) => new Cause.UnknownError(cause),
+      }).pipe(
+        Effect.orElseSucceed(() => {
+          record("Could not update the Cast display status");
+        }),
+      );
+    });
 
   const handle = (event: ReceiverEvent, identify?: (id: string) => void) =>
     Effect.gen(function* () {
@@ -120,11 +141,8 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
         return;
       }
       if (event.type === "disconnected") {
-        if (event.senderId === store.get().ownerId) {
-          patch({ ownerId: null, sessionId: null, phase: "disconnected" });
-          platform.setState("Disconnected");
-          record("Sender disconnected");
-        }
+        if (event.senderId === store.get().ownerId)
+          yield* disconnect("Sender disconnected");
         return;
       }
       const reply = (message: ReceiverMessage) => {
@@ -185,17 +203,19 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
           });
           return;
         }
+        const sameCast =
+          state.ownerId === event.senderId &&
+          state.sessionId === message.sessionId;
         patch({
+          ...(sameCast ? {} : emptyReadings()),
           ownerId: event.senderId,
           sessionId: message.sessionId,
           phase: "connected",
           lastSeen: now,
           error: null,
-          lastSequence:
-            state.sessionId === message.sessionId ? state.lastSequence : -1,
         });
         reply({ type: "READY", ...request, version: PROTOCOL_VERSION });
-        platform.setState("Connected, waiting for metrics");
+        if (!sameCast) platform.setState("Connected, waiting for metrics");
         record("Sender connected");
         return;
       }
@@ -291,8 +311,7 @@ export function createReceiver(layer: Layer.Layer<ReceiverPlatform>) {
       state.ownerId !== "" &&
       now - state.lastSeen > 30_000
     ) {
-      patch({ ownerId: null, sessionId: null, phase: "disconnected" });
-      record("Sender heartbeat expired");
+      yield* disconnect("Sender heartbeat expired");
     }
   });
   return {
